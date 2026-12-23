@@ -1,30 +1,32 @@
 {
-  "name": "magpie-feishu-doubao-work-reverse",
-  "version": "0.5.2",
-  "description": "豆荚：把豆包工作（Doubao Work）的订阅积分变成 magpie 网关上的模型，供其他 Agent 使用",
+  "name": "raven-doubao-work",
+  "version": "0.5.4",
+  "description": "Raven：把豆包工作（Doubao Work）的订阅积分变成 magpie 网关上的模型，供其他 Agent 使用",
   "type": "module",
   "main": "./index.mjs",
   "files": [
     "index.mjs",
     "lib",
+    "assets",
     "README.md",
     "LICENSE"
   ],
   "keywords": [
     "magpie",
+    "magpie-plugin",
     "opencode",
     "opencode-plugin",
     "doubao",
     "doubao-work",
-    "pod"
+    "raven"
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ai-doubao/magpie-feishu-doubao-work-reverse.git"
+    "url": "git+https://github.com/daye/raven-doubao-work.git"
   },
-  "homepage": "https://github.com/ai-doubao/magpie-feishu-doubao-work-reverse#readme",
+  "homepage": "https://github.com/daye/raven-doubao-work#readme",
   "bugs": {
-    "url": "https://github.com/ai-doubao/magpie-feishu-doubao-work-reverse/issues"
+    "url": "https://github.com/daye/raven-doubao-work/issues"
   },
   "license": "MIT",
   "engines": {
@@ -36,12 +38,12 @@
     "linux"
   ],
   "magpie": {
-    "name": "豆包工作",
-    "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMyYjZjZjYiLz48cGF0aCBkPSJNMTggMjRoMjBhOCA4IDAgMCAxIDggOHY4SDI2YTggOCAwIDAgMS04LTh6IiBmaWxsPSIjZmZmIiBvcGFjaXR5PSIuOTIiLz48Y2lyY2xlIGN4PSIzMCIgY3k9IjMyIiByPSIzIiBmaWxsPSIjMmI2Y2Y2Ii8+PGNpcmNsZSBjeD0iNDAiIGN5PSIzMiIgcj0iMyIgZmlsbD0iIzJiNmNmNiIvPjxwYXRoIGQ9Ik0xNCA0NGgzNiIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg==",
+    "name": "Raven",
+    "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NCA0NCI+PHBhdGggZD0iTTEuOCAxMy40IEwxMS4yIDEwLjggQzEyLjYgNy40IDE2LjIgNS40IDE5LjggNi40IEMyMi44IDcuMiAyNC44IDkuOCAyNSAxMi44IEMyOS40IDEzLjYgMzMuMiAxNi40IDM1LjQgMjAuNCBMNDMuNiAzNS40IEwzNC44IDMzLjIgTDQwLjIgNDEuMiBMMjguNiAzNC4yIEMyNy4yIDM2LjQgMjQuOCAzNy44IDIyLjIgMzcuNiBDMTcuOCAzNy4yIDE0LjQgMzMuNCAxNC4yIDI5IEMxNC4xIDI2LjQgMTUgMjMuOCAxNi42IDIxLjggTDExIDIwLjIgWiIvPjwvc3ZnPg==",
     "maxConcurrency": 1,
     "summary": {
-      "en": "Doubao Work subscription as magpie models. Sign in by pasting a cookie, from a local browser, or from the desktop client; every model in the account's menu becomes available, with real quota and daily check-in.",
-      "zh": "把豆包工作订阅变成 magpie 的模型。粘贴 Cookie、读本机浏览器或读桌面客户端都能登录，账号模型菜单里的全部模型（豆包 / DeepSeek / Kimi / GLM 等）都能用，并汇报真实积分与每日签到。"
+      "en": "Raven: Doubao Work subscription as magpie models. Sign in by pasting a cookie, from a local browser, from Feishu, or from the desktop client; every model in the account's menu becomes available, with real quota and daily check-in.",
+      "zh": "Raven：把豆包工作订阅变成 magpie 的模型。粘贴 Cookie、读本机浏览器、接入飞书或读桌面客户端都能登录，账号模型菜单里的全部模型（豆包 / DeepSeek / Kimi / GLM 等）都能用，并汇报真实积分与每日签到。"
     }
   }
 }

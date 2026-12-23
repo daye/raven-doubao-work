@@ -1,4 +1,6 @@
-# magpie-feishu-doubao-work-reverse
+# Raven
+
+**Raven = 豆包工作（Doubao Work）在 magpie 上的模型入口。** 名字取自乌鸦：和 magpie 的喜鹊同属鸦科，一只把豆包工作的订阅额度叼到 magpie 上来。
 
 > **本项目基于 [miaocell/magpie-doubao-work-auth](https://github.com/miaocell/magpie-doubao-work-auth) 发展而来。** 原项目的接口对接、模型菜单解析、多账号凭据管理与全部调试结论，是这个仓库的地基；上游作者与所有贡献者的名单见 [CREDITS.md](CREDITS.md)，本仓库沿用并保留。
 >
@@ -18,6 +20,8 @@
 
 > 完整记录见 [CHANGELOG.md](CHANGELOG.md)，最新的在最上面。
 
+- **Codex 能看到思考过程了**（`0.5.3`）。`/responses` 这条路径之前只取正文增量，`reasoning_content` 被直接跳过。现在思考内容折成独立的 `reasoning` 条目，流式发 `reasoning_summary_text.delta`、非流式放进 `output[0]`，正文的 `output_index` 顺延一位。
+- **长回复不再被 180 秒总超时截断**（`0.5.3`）。改成空闲超时：上游还在吐内容就一直续期，连续 5 分钟没有新块才断（`DOUBAO_STREAM_IDLE_MS` 可调）；排队等锁的时间不算空闲。风控冷却同时落盘，插件宿主重启后仍然有效。
 - **修「每次调用都触发豆包限流」的冷却死循环**（`0.5.2`）。以前收到风控后拿 `/alice/user/launch` 探测放行状态，但对话接口还被拦时它照样返回 200，于是每次重试都清掉冷却、再撞一次 429，越试越糟。现在冷却期内直接本地拒绝，不发任何探测或对话请求；同时把模型菜单 / 账号信息改成 10 分钟缓存、额度查询加 30 秒缓存和超时、对话之间默认留 2 秒间隔，后台轮询不再把账号推进风控。
 - **接入飞书修好了**（`0.5.1`）。两个卡住登录的问题：飞书里 `locale` 这类空值 Cookie 解密时摘要没剥干净，二进制值进了 Cookie 头，fetch 直接报 `Header 'Cookie' has invalid value`；当前账号的 profile 读不到时会静默拿旧账号的凭据去登录。现在空值会跳过、账号按最近使用挑，首次登录没有管理员权限时还会弹一次 UAC 建卷影副本，不用退出飞书。
 - **免登录接飞书**（`0.5.0`）。飞书把豆包工作当内嵌页面跑在自己的 Chromium 里，登录态是一整套 passport SSO 票据（`passport_access_token` + `ttwid` + `x-flow-device-id` + `bd_sso_hi3jfd`），不是网页版那对 `sessionid`。插件直接读这套票据，能过 `/passport/account/info/v2/` 和 `/alice/user/launch`，uid、`bot_id`、套餐、模型菜单全都拿得到。飞书开着时 Cookies 是独占锁，普通方式一律 `EBUSY`，所以改走卷影副本。
@@ -57,14 +61,14 @@
 ## 装
 
 ```sh
-git clone https://github.com/ai-doubao/magpie-feishu-doubao-work-reverse.git
-magpie plugin add ./magpie-feishu-doubao-work-reverse
+git clone https://github.com/daye/raven-doubao-work.git
+magpie plugin add ./raven-doubao-work
 magpie plugin login doubao
 magpie provider test doubao
 magpie quota
 ```
 
-在 magpie 窗口里是「插件 → 添加插件」填目录，然后在「豆包工作」那一行点登录。改完代码在插件页关掉再打开即可生效（宿主常驻，只改文件不重载）。
+在 magpie 窗口里是「插件 → 添加插件」填目录，然后在「Raven」那一行点登录。改完代码在插件页关掉再打开即可生效（宿主常驻，只改文件不重载）。
 
 ### 平台支持
 
@@ -163,7 +167,9 @@ POST /alice/ug/campaign/landing/checkin  {"scene":"pc_incentive_task_mvp_v3"}
 
 **不伪造参数。** 不做假设备指纹、不做假 `biz_params`、不刷邀请、不批量注册。
 
-**被拦后进冷却（本地硬停）。** 一旦收到人工验证要求，默认 5 分钟内不再打上游，直接本地返回提示（`DOUBAO_CHALLENGE_COOLDOWN_MS` 可调）。风控按账号和出口 IP 记，验证没过之前每多打一次都可能让解除时间推后——客户端自动重试时尤其明显。以前冷却期内会拿 `/alice/user/launch` 探测「放没放行」，但对话接口仍被拦时它照样返回 200，导致每次重试都清掉冷却、再撞一次 429；现在冷却期内完全不发探测或对话请求，等冷却自然结束再允许一次真实请求。
+**被拦后进冷却（本地硬停）。** 一旦收到人工验证要求，默认 5 分钟内不再打上游，直接本地返回提示（`DOUBAO_CHALLENGE_COOLDOWN_MS` 可调）。风控按账号和出口 IP 记，验证没过之前每多打一次都可能让解除时间推后——客户端自动重试时尤其明显。以前冷却期内会拿 `/alice/user/launch` 探测「放没放行」，但对话接口仍被拦时它照样返回 200，导致每次重试都清掉冷却、再撞一次 429；现在冷却期内完全不发探测或对话请求，等冷却自然结束再允许一次真实请求。冷却按账号落盘（`challenges/<sha256 前缀>.json`），magpie 重启插件宿主后照样生效。
+
+**长回复靠空闲超时兜底，不用总超时。** 一次回复可能超过 3 分钟，固定总超时会把长回复拦腰截断。现在只要上游还在持续吐内容就一直续期，连续 5 分钟一块数据都没有才断（`DOUBAO_STREAM_IDLE_MS` 可调），并返回可读的 `stream_idle_timeout` 而不是裸 `AbortError`。
 
 **不让 magpie 换账号重试。** magpie 默认把 403 当作「换个账号可能就好」，会连着打好几次。插件在风控错误上带 `X-Magpie-Refused` 头，明确告诉它这是拒绝而不是可重试的失败，只失败一次。
 
@@ -194,6 +200,9 @@ Linux 支持是后加的，目前只在「粘贴 Cookie」这条路上验过，�
 | 账号保管库 | `%LOCALAPPDATA%\magpie-feishu-doubao-work-reverse\vault\`（Windows）<br>`~/.config/magpie-feishu-doubao-work-reverse/vault/`（macOS / Linux） |
 | 登录用浏览器配置 | `%LOCALAPPDATA%\magpie-feishu-doubao-work-reverse\browser-profile\` |
 | 临时会话清理记录 | `%LOCALAPPDATA%\magpie-feishu-doubao-work-reverse\conversations\` |
+| 风控冷却记录 | `%LOCALAPPDATA%\magpie-feishu-doubao-work-reverse\challenges\` |
+
+**目录名为什么还带旧包名。** 这些目录是数据目录，不是包目录：改名后如果跟着换，已经登录的账号、临时会话记录和冷却状态都会读不到。所以目录名沿用旧值，插件升级时登录态不受影响。
 
 可用 `DOUBAO_WORK_VAULT` 覆盖保管库位置。每个账号一个 `.bin`，Windows 上是 DPAPI 密文，其他平台是 AES-256-GCM 密文（key 在 `vault.key`）。
 
@@ -223,7 +232,7 @@ Linux 支持是后加的，目前只在「粘贴 Cookie」这条路上验过，�
 node --test "test/*.test.mjs"
 ```
 
-79 个测试，覆盖模型解析、倍率、流翻译、协议组装、额度换算、多账号隔离、Cookie 解析、串行化与签到只读保证。不需要构建，不装依赖——只用 Node/Bun 内置模块，包括自写的 SQLite 页面读取器（插件安装时不跑构建脚本，原生模块装不上）。
+171 个测试，覆盖模型解析、倍率、流翻译、协议组装、额度换算、多账号隔离、Cookie 解析、串行化、风控冷却（含落盘与重启读回）、空闲超时与签到只读保证。不需要构建，不装依赖——只用 Node/Bun 内置模块，包括自写的 SQLite 页面读取器（插件安装时不跑构建脚本，原生模块装不上）。
 
 ## 与豆包的关系
 

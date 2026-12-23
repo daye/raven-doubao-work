@@ -115,6 +115,74 @@ test('token 估算：中文按字，英文按四字符', () => {
   assert.ok(estimateTokens('中文 and english mixed') > 0)
 })
 
+test('非流式：reasoning_content 折成独立的 reasoning 条目，排在正文前面', () => {
+  const completion = {
+    id: 'c', created: 1, model: 'm',
+    choices: [{ index: 0, message: { role: 'assistant', content: '答案', reasoning_content: '先想一下' }, finish_reason: 'stop' }],
+    usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+  }
+  const resp = chatToResponses(completion, 'm')
+  assert.equal(resp.output[0].type, 'reasoning')
+  assert.equal(resp.output[0].summary[0].type, 'summary_text')
+  assert.equal(resp.output[0].summary[0].text, '先想一下')
+  assert.equal(resp.output[1].type, 'message')
+  assert.equal(resp.output[1].content[0].text, '答案')
+})
+
+test('非流式：没有 reasoning 时不产出 reasoning 条目', () => {
+  const completion = {
+    id: 'c', created: 1, model: 'm',
+    choices: [{ index: 0, message: { role: 'assistant', content: '答案' }, finish_reason: 'stop' }],
+    usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+  }
+  assert.ok(!chatToResponses(completion, 'm').output.some((item) => item.type === 'reasoning'))
+})
+
+test('流式：reasoning 走 reasoning_summary_text 事件，正文 output_index 顺延', async () => {
+  // 之前这条路径只取 content，reasoning_content 被直接跳过，Codex 看不到任何思考过程。
+  async function* deltas() {
+    yield { reasoning_content: '先想' }
+    yield { reasoning_content: '一下' }
+    yield { content: '答案' }
+  }
+  const stream = responsesEventStream(
+    { created: 1, model: 'm' },
+    deltas(),
+    () => ({ input_tokens: 0, output_tokens: 0, total_tokens: 0 }),
+  )
+  const reader = stream.getReader()
+  const dec = new TextDecoder()
+  const events = []
+  let buf = ''
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    buf += dec.decode(value, { stream: true })
+    const parts = buf.split('\n\n')
+    buf = parts.pop() ?? ''
+    for (const part of parts) {
+      const line = part.split('\n').find((l) => l.startsWith('data: '))
+      if (line) events.push(JSON.parse(line.slice(6)))
+    }
+  }
+
+  const deltaEvents = events.filter((e) => e.type === 'response.reasoning_summary_text.delta')
+  assert.equal(deltaEvents.map((e) => e.delta).join(''), '先想一下')
+  assert.equal(deltaEvents[0].output_index, 0)
+
+  const reasoningItem = events.find((e) => e.type === 'response.output_item.done' && e.item?.type === 'reasoning')
+  assert.ok(reasoningItem, 'reasoning 条目要有 done 事件')
+  assert.equal(reasoningItem.item.summary[0].text, '先想一下')
+
+  const textDelta = events.find((e) => e.type === 'response.output_text.delta')
+  assert.equal(textDelta.delta, '答案')
+  assert.equal(textDelta.output_index, 1, '有思考时正文要顺延到第 2 个 output_index')
+
+  const completed = events.find((e) => e.type === 'response.completed')
+  assert.equal(completed.response.output[0].type, 'reasoning')
+  assert.equal(completed.response.output[1].content[0].text, '答案')
+})
+
 test('客户端断开时主动放掉上游迭代器', async () => {
   // 之前没有 cancel 处理器：客户端取消后上游还会继续跑到结束，白生成也白计费。
   let released = 0

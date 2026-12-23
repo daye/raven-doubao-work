@@ -2,6 +2,21 @@
 
 只记对使用者有影响的改动，内部重构不写。倒序排列。
 
+## 0.5.4（2026-12-23）
+
+- **改名为 Raven，换乌鸦图标。** 包名 `raven-doubao-work`，展示名 `Raven`，仓库迁到 [daye/raven-doubao-work](https://github.com/daye/raven-doubao-work)（独立仓库，不是 fork，可被 magpie 的 GitHub topic 通道收录）。图标换成同属鸦科的乌鸦剪影，和 magpie 的喜鹊同一套视觉语言。
+- **provider id 与模型 ID 不变。** 仍是 `doubao` 和 `doubao-*`，已登录的账号和已保存的模型选择不受影响；本地数据目录也沿用旧包名，登录态、临时会话记录和冷却状态都不会丢。
+- **模型菜单接口改版，写清现状。** `/chat` 页面里的 `modeSelectData` 已经没有了（实测 SSR 里为 0），`brief_list` 现在只回入口条；菜单改为 `/alice/slot/mode_model/menu` 与 `/alice/bot/action_bar_v3/list`，两者当前只返回「较快 / 均衡 / 深度」三档，不再带具体模型和上下文。所以插件目前用的是内置基线，上下文值（256K / 300K）来自基线而非上游实时下发。
+- **图片仍然发不了，原因更新。** 拿到了 `prepare_upload` 的 STS2 凭据（`upload_host=imagex.bytedanceapi.com`，`service_id=a9rns2rl98`），但 ImageX 的 V4 签名按多种组合（内层 / 外层 AK、GET / POST、`/top/v1` 代理与直连、带不带 `x-security-token`）全部返回 `InvalidAuthorization`；`/alice/upload/file` 与 `/alice/bot/upload_file` 都回 `710010202`。前端真正的上传逻辑在懒加载的 uploader SDK 里，要打通得把那部分逆向完并整链验证。
+
+## 0.5.3（2026-12-23）
+
+- **Codex（Responses 路径）能看到思考过程了。** 之前 `/responses` 只取正文增量，`reasoning_content` 被直接跳过，Codex 里开推理档只有最终答案。现在思考内容按 Responses 协议折成独立的 `reasoning` 条目：流式发 `response.reasoning_summary_text.delta` / `..._part.added` / `..._part.done` / `output_item.done`，非流式放进 `output[0]`；有思考时正文的 `output_index` 顺延一位，客户端不会把两者当成同一条。
+- **不再用 180 秒总超时截断长回复。** 以前整条请求固定 180 秒超时，实测单次已有 70 秒的，带工具 + 大上下文超过 3 分钟很常见，长回复会被拦腰截断（日志里表现为 200 之后 connection lost）。现在改成空闲超时：只要上游还在持续吐内容就一直续期，连续 5 分钟一块数据都没有才断，并给可读提示而不是裸 `AbortError`。可用 `DOUBAO_STREAM_IDLE_MS` 调整；排队等锁、清理旧会话的时间不算空闲。
+- **冷却落盘，宿主重启不丢。** 之前冷却只在内存里，magpie 在插件文件变动 / 升级 / 崩溃时会反复重启插件宿主（日志里一次能看到连续 6 个 host starts），重启即归零，刚被风控的账号下一次客户端重试又能打上游。现在按账号写一份小文件（`challenges/<sha256 前缀>.json`），冷启动时读回来，5 分钟冷却才真正生效。
+- 带工具的回复里，思考内容也改成边收边发，不再等整段工具 JSON 收完才一起吐出来。
+- 流式分支连续遇到空块超过上限时按流结束收尾并放掉上游迭代器，不再直接 `return` 让客户端一直挂着。
+
 ## 0.5.2（2026-12-23）
 
 - **修「每次调用都触发豆包限流」的冷却死循环。** 之前收到风控后会用 `/alice/user/launch` 探测是否放行，但对话接口仍被拦时这个只读接口照样返回 200，于是每次重试都先清掉冷却、再打一次对话又撞 429，客户端重试越频繁风控状态堆得越高。现在冷却期内直接本地拒绝，不发任何探测或对话请求，等冷却自然结束（默认 5 分钟，可用 `DOUBAO_CHALLENGE_COOLDOWN_MS` 调整）。

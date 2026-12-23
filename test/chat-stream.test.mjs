@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sseResponse } from '../lib/chat.mjs'
+import { sseResponse, idleWatchdog } from '../lib/chat.mjs'
 
 /**
  * 流式输出的两条路径。
@@ -129,6 +129,39 @@ test('空块不产出内容，但流能正常结束', async () => {
   const contents = events.filter((e) => e?.choices?.[0]?.delta?.content).map((e) => e.choices[0].delta.content)
   assert.deepEqual(contents, ['有内容'])
   assert.equal(events.at(-1), '[DONE]')
+})
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+test('空闲看门狗：持续续期不会触发，停手之后才触发一次', async () => {
+  // 以前是整条请求固定 180 秒总超时，超过 3 分钟的长回复会被拦腰截断。
+  let fired = 0
+  const watchdog = idleWatchdog(80, () => fired++)
+  for (let i = 0; i < 4; i++) {
+    watchdog.bump()
+    await sleep(40)
+  }
+  assert.equal(fired, 0, '每 40ms 续期一次时不该判成空闲')
+  await sleep(140)
+  assert.equal(fired, 1, '超过阈值没有续期应触发一次')
+  watchdog.stop()
+})
+
+test('空闲看门狗：stop 之后不再触发', async () => {
+  let fired = 0
+  const watchdog = idleWatchdog(40, () => fired++)
+  watchdog.bump()
+  watchdog.stop()
+  await sleep(100)
+  assert.equal(fired, 0)
+})
+
+test('空闲看门狗：阈值非正数时完全不启用', async () => {
+  let fired = 0
+  const watchdog = idleWatchdog(0, () => fired++)
+  watchdog.bump()
+  await sleep(60)
+  assert.equal(fired, 0)
 })
 
 test('客户端取消时主动放掉上游迭代器', async () => {

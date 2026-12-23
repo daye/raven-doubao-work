@@ -1,7 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { DesktopSession } from '../lib/session.mjs'
 import { chat } from '../lib/chat.mjs'
+
+// 冷却现在会落盘，测试期间指到临时目录，别污染真实的缓存目录
+process.env.DOUBAO_WORK_CACHE = mkdtempSync(join(tmpdir(), 'doubao-challenge-'))
 
 function fakeSession() {
   const s = new DesktopSession({ uid: 'x' })
@@ -43,6 +49,32 @@ test('冷却期内 chat 直接本地拒绝，不打上游', async () => {
   const body = await response.json()
   assert.equal(body.error.code, 'captcha_required')
   assert.match(body.error.message, /冷却/)
+})
+
+test('冷却落盘：宿主重启（新会话实例）后仍然生效', async () => {
+  // magpie 在插件文件变动、升级、崩溃时会反复重启插件宿主，一次能看到连续 6 个
+  // host starts。冷却只放内存里的话，重启即归零，刚被风控的账号立刻又能打上游。
+  const before = new DesktopSession({ uid: 'persist-user' })
+  await before.challengeReady
+  before.noteChallenge(120_000)
+  // noteChallenge 的落盘是异步且不阻塞调用方的，给它一点时间
+  await new Promise((resolve) => setTimeout(resolve, 80))
+
+  const after = new DesktopSession({ uid: 'persist-user' })
+  await after.challengeReady
+  assert.ok(after.challengeLeft() > 100_000, '新实例应读回落盘的冷却')
+  assert.ok(after.challengeLeft() <= 120_000)
+})
+
+test('冷却落盘按账号隔离，别的账号不受影响', async () => {
+  const a = new DesktopSession({ uid: 'iso-a' })
+  await a.challengeReady
+  a.noteChallenge(120_000)
+  await new Promise((resolve) => setTimeout(resolve, 80))
+
+  const b = new DesktopSession({ uid: 'iso-b' })
+  await b.challengeReady
+  assert.equal(b.challengeLeft(), 0)
 })
 
 test('冷却期内重复调用不会把冷却时间越推越长或提前解除', async () => {
