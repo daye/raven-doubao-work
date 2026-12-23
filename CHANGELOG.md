@@ -2,12 +2,20 @@
 
 只记对使用者有影响的改动，内部重构不写。倒序排列。
 
+## 0.5.5（2026-12-23）
+
+- **图片能发了。** 豆包不接受外链图，也不接受 base64 直接塞进消息：图片要先传到它自己的对象存储，再在消息里按资源 ID 引用。整条链现在走通了：`prepare_upload` 拿临时凭据 → `ApplyImageUpload` 拿上传地址 → 直传字节 → `CommitImageUpload` 确认 → 放进 `attachment_block`。九个模型都实测能正确识别图片内容。
+- **之前卡在签名上，原因记一下。** 试过内层 / 外层 AK、GET / POST、`/top/v1` 代理与直连、带不带 `x-security-token`，全部 `InvalidAuthorization`。真正的原因是两点：**签名算法是 AWS Signature V4**（`AWS4-HMAC-SHA256` / `X-Amz-Date` / `x-amz-security-token` / `aws4_request`），不是火山引擎那套 `HMAC-SHA256` + `X-Date` + `request`——前端打包了两份 SDK，走的是 AWS4 那份；**签名主机是 `https://www.doubao.com/top/v1`**（路径 `/top/v1`），不是 `imagex.bytedanceapi.com`。另外 `access_key` / `secret_key` 要用返回的原始字符串，base64 解码后反而不可用。
+- **上传字节不用自己签名。** 第 3 步直接用 `ApplyImageUpload` 返回的 `StoreInfos[0].Auth` 预签名串，带 `Content-CRC32` 即可。凭据按账号缓存，过期前 5 分钟自动重新申请。
+- **模型能力标成支持图片。** `capabilities.attachment` 和 `input.image` 改为 `true`。上游没有按模型下发视觉能力字段，只能实测：2026-12 用纯色图逐个验证，基线里 9 个模型都答对了颜色。
+- **上传失败会明确报错。** 凭据缺失、网关拒绝、直传失败、提交失败各有独立的错误码，不会静默丢图，也不会让请求跑到上游才失败。
+
 ## 0.5.4（2026-12-23）
 
 - **改名为 Raven，换乌鸦图标。** 包名 `raven-doubao-work`，展示名 `Raven`，仓库迁到 [daye/raven-doubao-work](https://github.com/daye/raven-doubao-work)（独立仓库，不是 fork，可被 magpie 的 GitHub topic 通道收录）。图标换成同属鸦科的乌鸦剪影，和 magpie 的喜鹊同一套视觉语言。
 - **provider id 与模型 ID 不变。** 仍是 `doubao` 和 `doubao-*`，已登录的账号和已保存的模型选择不受影响；本地数据目录也沿用旧包名，登录态、临时会话记录和冷却状态都不会丢。
 - **模型菜单接口改版，写清现状。** `/chat` 页面里的 `modeSelectData` 已经没有了（实测 SSR 里为 0），`brief_list` 现在只回入口条；菜单改为 `/alice/slot/mode_model/menu` 与 `/alice/bot/action_bar_v3/list`，两者当前只返回「较快 / 均衡 / 深度」三档，不再带具体模型和上下文。所以插件目前用的是内置基线，上下文值（256K / 300K）来自基线而非上游实时下发。
-- **图片仍然发不了，原因更新。** 拿到了 `prepare_upload` 的 STS2 凭据（`upload_host=imagex.bytedanceapi.com`，`service_id=a9rns2rl98`），但 ImageX 的 V4 签名按多种组合（内层 / 外层 AK、GET / POST、`/top/v1` 代理与直连、带不带 `x-security-token`）全部返回 `InvalidAuthorization`；`/alice/upload/file` 与 `/alice/bot/upload_file` 都回 `710010202`。前端真正的上传逻辑在懒加载的 uploader SDK 里，要打通得把那部分逆向完并整链验证。
+- **图片当时还发不了，原因记在这里（0.5.5 已打通）。** 拿到了 `prepare_upload` 的 STS2 凭据（`upload_host=imagex.bytedanceapi.com`，`service_id=a9rns2rl98`），但当时按火山 V4 规则签名、直连 imagex，多种组合全部返回 `InvalidAuthorization`；`/alice/upload/file` 与 `/alice/bot/upload_file` 都回 `710010202`。后来发现走的是 AWS4 签名 + `/top/v1` 网关，见 0.5.5。
 
 ## 0.5.3（2026-12-23）
 

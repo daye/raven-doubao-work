@@ -1,6 +1,6 @@
 {
   "name": "raven-doubao-work",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "description": "Raven：把豆包工作（Doubao Work）的订阅积分变成 magpie 网关上的模型，供其他 Agent 使用",
   "type": "module",
   "main": "./index.mjs",
@@ -42,8 +42,8 @@
     "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NCA0NCI+PHBhdGggZD0iTTEuOCAxMy40IEwxMS4yIDEwLjggQzEyLjYgNy40IDE2LjIgNS40IDE5LjggNi40IEMyMi44IDcuMiAyNC44IDkuOCAyNSAxMi44IEMyOS40IDEzLjYgMzMuMiAxNi40IDM1LjQgMjAuNCBMNDMuNiAzNS40IEwzNC44IDMzLjIgTDQwLjIgNDEuMiBMMjguNiAzNC4yIEMyNy4yIDM2LjQgMjQuOCAzNy44IDIyLjIgMzcuNiBDMTcuOCAzNy4yIDE0LjQgMzMuNCAxNC4yIDI5IEMxNC4xIDI2LjQgMTUgMjMuOCAxNi42IDIxLjggTDExIDIwLjIgWiIvPjwvc3ZnPg==",
     "maxConcurrency": 1,
     "summary": {
-      "en": "Raven: Doubao Work subscription as magpie models. Sign in by pasting a cookie, from a local browser, from Feishu, or from the desktop client; every model in the account's menu becomes available, with real quota and daily check-in.",
-      "zh": "Raven：把豆包工作订阅变成 magpie 的模型。粘贴 Cookie、读本机浏览器、接入飞书或读桌面客户端都能登录，账号模型菜单里的全部模型（豆包 / DeepSeek / Kimi / GLM 等）都能用，并汇报真实积分与每日签到。"
+      "en": "Raven: Doubao Work subscription as magpie models. Sign in by pasting a cookie, from a local browser, from Feishu, or from the desktop client; every model in the account menu becomes available with real quota and daily check-in, and images work too.",
+      "zh": "Raven：把豆包工作订阅变成 magpie 的模型。粘贴 Cookie、读本机浏览器、接入飞书或读桌面客户端都能登录，账号模型菜单里的全部模型（豆包 / DeepSeek / Kimi / GLM 等）都能用，支持发图，并汇报真实积分与每日签到。"
     }
   }
 }
