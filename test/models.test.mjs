@@ -203,3 +203,21 @@ test('倍率写进 rate 字段，名字保持干净', () => {
   // 豆包按订阅额度扣费，没有每百万 token 的单价可填
   assert.deepEqual(models["doubao-glm-5-3"].cost, { input: 0, output: 0, cache: { read: 0, write: 0 } })
 })
+
+test('上下文窗口按模型真实值报，不擅自下调', () => {
+  const models = magpieModels(fallbackModels())
+  assert.equal(models['doubao-kimi-k3'].limit.context, 300000)
+  assert.equal(models['doubao-seed-lite-7b'].limit.context, 256000)
+})
+
+test('DOUBAO_CONTEXT_OVERRIDE 能覆盖上下文窗口', () => {
+  const previous = process.env.DOUBAO_CONTEXT_OVERRIDE
+  try {
+    process.env.DOUBAO_CONTEXT_OVERRIDE = '1000000'
+    const models = magpieModels(fallbackModels())
+    assert.equal(models['doubao-kimi-k3'].limit.context, 1000000)
+  } finally {
+    if (previous === undefined) delete process.env.DOUBAO_CONTEXT_OVERRIDE
+    else process.env.DOUBAO_CONTEXT_OVERRIDE = previous
+  }
+})

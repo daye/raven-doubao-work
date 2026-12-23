@@ -104,3 +104,17 @@ test('超长历史只保留最近若干条', () => {
   assert.ok(p.prompt.includes('第199轮'))
   assert.ok(!p.prompt.includes('第0轮'))
 })
+
+test('历史被裁掉时，提示词里说明省略了多少条', () => {
+  // 以前是静默裁：早期轮次直接消失，模型却以为那就是全部历史，
+  // 接着不存在的上下文往下答。现在必须留一句说明。
+  const messages = Array.from({ length: 200 }, (_, i) => ({ role: 'user', content: `第${i}轮`.repeat(1000) }))
+  const p = prepareRequest({ model: 'm', messages })
+  assert.ok(p.prompt.length <= MAX_CHARS)
+  assert.match(p.prompt, /更早的 \d+ 条对话已被省略/, '压缩时要说明省略了多少条')
+})
+
+test('没有裁剪时不加省略说明，避免污染正常请求', () => {
+  const p = prepareRequest({ model: 'm', messages: [{ role: 'user', content: '你好' }] })
+  assert.doesNotMatch(p.prompt, /已被省略/)
+})
