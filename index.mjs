@@ -137,7 +137,9 @@ export default async function DoubaoPodPlugin(input = {}) {
             try {
               await session.ready(signal)
             } catch (cause) {
-              return { type: 'failed', error: String(cause?.message || cause).slice(0, 520) }
+              const error = String(cause?.message || cause).slice(0, 520)
+              log('warn', `接入飞书失败：${error}`)
+              return { type: 'failed', error }
             }
             await adopt(session, { profile: session.profile, source: 'feishu' })
             return {
@@ -191,7 +193,9 @@ export default async function DoubaoPodPlugin(input = {}) {
             try {
               await session.ready(signal)
             } catch (cause) {
-              return { type: 'failed', error: `Cookie 校验失败：${String(cause.message || cause).slice(0, 460)}` }
+              const error = `Cookie 校验失败：${String(cause.message || cause).slice(0, 460)}`
+              log('warn', `粘贴 Cookie 登录失败：${error}`)
+              return { type: 'failed', error }
             }
             await adopt(session, { profile: 'pasted' })
             const binding = { version: 1, uid: session.uid, source: 'cookie', bot: session.bot }

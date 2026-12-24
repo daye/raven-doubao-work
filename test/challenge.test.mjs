@@ -57,11 +57,14 @@ test('冷却落盘：宿主重启（新会话实例）后仍然生效', async ()
   const before = new DesktopSession({ uid: 'persist-user' })
   await before.challengeReady
   before.noteChallenge(120_000)
-  // noteChallenge 的落盘是异步且不阻塞调用方的，给它一点时间
-  await new Promise((resolve) => setTimeout(resolve, 80))
-
-  const after = new DesktopSession({ uid: 'persist-user' })
-  await after.challengeReady
+  // noteChallenge 的落盘是异步且不阻塞调用方的，循环等它落地（机器忙时可能超过 80ms）
+  let after
+  const deadline = Date.now() + 2_000
+  do {
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    after = new DesktopSession({ uid: 'persist-user' })
+    await after.challengeReady
+  } while (after.challengeLeft() === 0 && Date.now() < deadline)
   assert.ok(after.challengeLeft() > 100_000, '新实例应读回落盘的冷却')
   assert.ok(after.challengeLeft() <= 120_000)
 })
